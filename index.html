@@ -5,58 +5,77 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LaTeX 表作成ツール</title>
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
     <style>
-        /* --- 変数定義 (ライト/ダーク) --- */
+        /* --- Colors & Variables (Modern Excel-like) --- */
         :root {
-            /* ライトモード (デフォルト) */
-            --primary: #2b7de9;
-            --bg-body: #f4f4f4;
+            /* Excel Green Theme */
+            --primary: #217346;
+            --primary-light: #e6f2ea;
+            --primary-hover: #1e6b41;
+
+            --bg-body: #f3f3f3;
             --bg-paper: #ffffff;
-            /* サイドバー、セル背景 */
-            --bg-toolbar: #f5f5f5;
-            /* ツールバー */
+            --bg-toolbar: #f3f2f1;
             --bg-header: #e6e6e6;
-            /* テーブルヘッダー */
-            --bg-grid: #dcdcdc;
-            /* テーブル背景のグレー部分 */
-            --bg-hover: #eeeeee;
-            /* ボタンホバー時 */
+            --bg-grid: #d4d4d4;
+            /* Grid lines color */
+            --bg-hover: #eaeaea;
             --bg-input: #ffffff;
-            /* 入力欄 */
-            --bg-code: #f9f9f9;
-            /* コード出力欄 */
-            --text-main: #333333;
+            --bg-code: #fafafa;
+
+            --text-main: #252525;
             --text-muted: #666666;
-            --border: #cccccc;
-            --selection-bg: rgba(43, 125, 233, 0.2);
-            --focus-ring: #2b7de9;
+            --border: #d1d1d1;
+
+            --selection-bg: rgba(33, 115, 70, 0.1);
+            --selection-border: #217346;
+            --focus-ring: #217346;
+
             --user-border-color: #000000;
-            /* ユーザーが引いた罫線の色 */
+
+            --scrollbar-width: 10px;
+            --scrollbar-thumb: #c1c1c1;
+            --scrollbar-thumb-hover: #a8a8a8;
         }
 
         @media (prefers-color-scheme: dark) {
             :root {
-                /* ダークモード */
-                --primary: #4c9df8;
+                --primary: #33c481;
+                --primary-light: #1f3d32;
+                --primary-hover: #2db375;
+
                 --bg-body: #1e1e1e;
                 --bg-paper: #252526;
                 --bg-toolbar: #2d2d2d;
-                --bg-header: #383838;
-                --bg-grid: #121212;
+                --bg-header: #333333;
+                --bg-grid: #444444;
                 --bg-hover: #3e3e3e;
                 --bg-input: #1e1e1e;
                 --bg-code: #1e1e1e;
+
                 --text-main: #e0e0e0;
                 --text-muted: #aaaaaa;
                 --border: #444444;
-                --selection-bg: rgba(76, 157, 248, 0.3);
-                --focus-ring: #4c9df8;
+
+                --selection-bg: rgba(51, 196, 129, 0.2);
+                --selection-border: #33c481;
+                --focus-ring: #33c481;
+
                 --user-border-color: #ffffff;
+
+                --scrollbar-thumb: #555555;
+                --scrollbar-thumb-hover: #777777;
             }
         }
 
+        /* --- Global Reset & Typography --- */
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+            font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
             background-color: var(--bg-body);
             color: var(--text-main);
             margin: 0;
@@ -64,19 +83,44 @@
             height: 100vh;
             overflow: hidden;
             font-size: 13px;
-            user-select: none;
-            -webkit-user-select: none;
+            line-height: 1.5;
         }
 
+        /* --- Scrollbar Styling --- */
+        ::-webkit-scrollbar {
+            width: var(--scrollbar-width);
+            height: var(--scrollbar-width);
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background-color: var(--scrollbar-thumb);
+            border-radius: var(--scrollbar-width);
+            border: 2px solid transparent;
+            background-clip: content-box;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background-color: var(--scrollbar-thumb-hover);
+        }
+
+        ::-webkit-scrollbar-corner {
+            background: transparent;
+        }
+
+        /* --- Layout --- */
         .sidebar {
             width: 320px;
             background: var(--bg-paper);
             border-right: 1px solid var(--border);
             display: flex;
             flex-direction: column;
-            padding: 15px;
+            padding: 20px;
             z-index: 20;
-            user-select: text;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.03);
             overflow-y: auto;
         }
 
@@ -85,199 +129,26 @@
             display: flex;
             flex-direction: column;
             overflow: hidden;
-        }
-
-        /* --- ツールバー修正 (2段対応) --- */
-        .toolbar {
-            background: var(--bg-toolbar);
-            border-bottom: 1px solid var(--border);
-            padding: 6px 15px;
-            display: flex;
-            flex-direction: column;
-            /* 縦並び */
-            gap: 6px;
-            /* 行間の隙間 */
-            height: auto;
-            /* 高さを自動調整 */
-            flex-shrink: 0;
-        }
-
-        .toolbar-row {
-            display: flex;
-            gap: 6px;
-            align-items: center;
-            width: 100%;
-            overflow-x: auto;
-            /* 横スクロール対応 */
-            scrollbar-width: none;
-            /* Firefoxスクロールバー非表示 */
-        }
-
-        .toolbar-row::-webkit-scrollbar {
-            display: none;
-        }
-
-        /* Chrome等スクロールバー非表示 */
-
-        .separator {
-            width: 1px;
-            background: var(--border);
-            height: 20px;
-            margin: 0 4px;
-            flex-shrink: 0;
-        }
-
-        button.tool-btn {
-            background: var(--bg-paper);
-            border: 1px solid var(--border);
-            border-radius: 3px;
-            padding: 4px 8px;
-            cursor: pointer;
-            color: var(--text-main);
-            font-size: 12px;
-            min-width: 28px;
-            height: 28px;
-            white-space: nowrap;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        button.tool-btn:hover:not(:disabled) {
-            background: var(--bg-hover);
-        }
-
-        button.tool-btn:disabled {
-            opacity: 0.5;
-            cursor: default;
-            background: var(--bg-toolbar);
-        }
-
-        button.primary-action {
-            background: var(--primary);
-            color: #ffffff;
-            border: 1px solid var(--primary);
-        }
-
-        button.primary-action:hover:not(:disabled) {
-            opacity: 0.9;
-        }
-
-        .btn-danger {
-            color: #ff5555;
-            border-color: #ffcccc;
-        }
-
-        @media (prefers-color-scheme: light) {
-            .btn-danger {
-                color: #d32f2f;
-                border-color: #ffcdd2;
-            }
-        }
-
-        /* アイコン風ボタンのスタイル */
-        .icon-btn-content {
-            font-size: 14px;
-            line-height: 1;
-        }
-
-        .btn-text {
-            font-size: 11px;
-            margin-left: 2px;
-        }
-
-        .grid-wrapper {
-            flex: 1;
-            overflow: auto;
-            padding: 20px;
             background: var(--bg-grid);
-            position: relative;
+            /* background behind the table */
         }
 
-        table.sheet {
-            border-collapse: collapse;
-            background: var(--bg-paper);
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-            table-layout: fixed;
-            user-select: none;
+        /* --- Sidebar & Forms --- */
+        h2 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--primary);
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 8px;
         }
 
-        .sheet th,
-        .sheet td {
-            border: 1px solid var(--border);
-            min-width: 80px;
-            height: 28px;
-            padding: 0;
-            position: relative;
-            box-sizing: border-box;
-        }
-
-        .sheet thead th {
-            background: var(--bg-header);
-            font-weight: normal;
-            color: var(--text-main);
-            text-align: center;
-            font-size: 12px;
-        }
-
-        .sheet tbody th {
-            background: var(--bg-header);
-            font-weight: normal;
-            color: var(--text-main);
-            text-align: center;
-            width: 30px;
-            font-size: 12px;
-            cursor: default;
-        }
-
-        .sheet input {
-            width: 100%;
-            height: 100%;
-            border: none;
-            outline: none;
-            padding: 0 6px;
-            font-family: inherit;
-            font-size: inherit;
-            background: transparent;
-            color: var(--text-main);
-            text-align: center;
+        label {
             display: block;
-            user-select: text;
-            cursor: cell;
-            box-sizing: border-box;
-        }
-
-        .sheet input:focus {
-            background: var(--bg-paper);
-            box-shadow: inset 0 0 0 2px var(--focus-ring);
-            z-index: 20;
-            position: relative;
-            cursor: text;
-        }
-
-        /* 選択範囲のスタイル */
-        .sheet td.selected {
-            background-color: var(--selection-bg) !important;
-        }
-
-        .sheet td.selected-top {
-            border-top: 2px solid var(--primary) !important;
-            z-index: 10;
-        }
-
-        .sheet td.selected-bottom {
-            border-bottom: 2px solid var(--primary) !important;
-            z-index: 10;
-        }
-
-        .sheet td.selected-left {
-            border-left: 2px solid var(--primary) !important;
-            z-index: 10;
-        }
-
-        .sheet td.selected-right {
-            border-right: 2px solid var(--primary) !important;
-            z-index: 10;
+            margin-bottom: 4px;
+            font-weight: 500;
+            color: var(--text-main);
         }
 
         .form-group {
@@ -286,43 +157,401 @@
 
         .form-control {
             width: 100%;
-            padding: 6px;
+            padding: 8px 10px;
             border: 1px solid var(--border);
             background: var(--bg-input);
             color: var(--text-main);
-            border-radius: 3px;
-            box-sizing: border-box;
-        }
-
-        select.form-control {
-            cursor: pointer;
+            border-radius: 4px;
+            font-size: 13px;
+            transition: all 0.2s;
         }
 
         .form-control:focus {
             outline: none;
             border-color: var(--primary);
+            box-shadow: 0 0 0 2px var(--selection-bg);
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            padding: 4px 0;
+        }
+
+        input[type="checkbox"] {
+            accent-color: var(--primary);
         }
 
         textarea.code-output {
             width: 100%;
-            height: 250px;
-            padding: 8px;
-            font-family: monospace;
-            font-size: 11px;
+            height: 200px;
+            padding: 10px;
+            font-family: "Consolas", "Monaco", monospace;
+            font-size: 12px;
             border: 1px solid var(--border);
             background: var(--bg-code);
             color: var(--text-main);
             resize: vertical;
-            user-select: text;
+            border-radius: 4px;
+            line-height: 1.4;
         }
 
-        h2,
-        label {
+        /* --- Toolbar --- */
+        .toolbar {
+            background: var(--bg-toolbar);
+            border-bottom: 1px solid var(--border);
+            padding: 8px 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            z-index: 10;
+        }
+
+        .toolbar-row {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            overflow-x: auto;
+            scrollbar-width: none;
+            /* Hide scroll in toolbar */
+        }
+
+        .toolbar-row::-webkit-scrollbar {
+            display: none;
+        }
+
+        .separator {
+            width: 1px;
+            background: var(--border);
+            height: 24px;
+            margin: 0 6px;
+        }
+
+        button.tool-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 3px;
+            padding: 4px 6px;
+            cursor: pointer;
             color: var(--text-main);
+            font-size: 13px;
+            min-width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.1s;
+        }
+
+        button.tool-btn:hover:not(:disabled) {
+            background: var(--bg-hover);
+            border-color: var(--border);
+        }
+
+        button.tool-btn:active:not(:disabled) {
+            background: #e0e0e0;
+        }
+
+        button.tool-btn:disabled {
+            opacity: 0.4;
+            cursor: default;
+        }
+
+        /* Primary Button Style */
+        button.primary-action {
+            background: var(--primary);
+            color: white;
+            border: 1px solid var(--primary-hover);
+            font-weight: 500;
+            padding: 4px 12px;
+        }
+
+        button.primary-action:hover:not(:disabled) {
+            background: var(--primary-hover);
+            color: white;
+        }
+
+        .btn-danger {
+            color: #d9534f;
+        }
+
+        .btn-danger:hover {
+            background: #ffe6e6;
+            border-color: #ffcccc;
+        }
+
+        /* --- Grid Table (Excel Style) --- */
+        .grid-wrapper {
+            flex: 1;
+            overflow: auto;
+            padding: 0;
+            /* Full bleed */
+            background: var(--bg-grid);
+            position: relative;
+        }
+
+        table.sheet {
+            border-collapse: separate;
+            border-spacing: 0;
+            background: var(--bg-paper);
+            table-layout: fixed;
+            margin: 0;
+        }
+
+        .sheet th,
+        .sheet td {
+            border-right: 1px solid var(--bg-grid);
+            border-bottom: 1px solid var(--bg-grid);
+            min-width: 80px;
+            height: 30px;
+            /* Slightly taller */
+            padding: 0;
+            position: relative;
+            box-sizing: border-box;
+            background: var(--bg-paper);
+        }
+
+        /* Headers */
+        .sheet thead th {
+            background: var(--bg-header);
+            font-weight: 600;
+            color: var(--text-muted);
+            text-align: center;
+            border-bottom: 1px solid #c0c0c0;
+            border-right: 1px solid #c0c0c0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        /* Top-left corner */
+        .sheet thead th:first-child {
+            z-index: 101;
+        }
+
+        /* Row Headers */
+        .sheet tbody th {
+            background: var(--bg-header);
+            font-weight: 600;
+            color: var(--text-muted);
+            text-align: center;
+            border-right: 1px solid #c0c0c0;
+            width: 40px;
+            position: sticky;
+            left: 0;
+            z-index: 99;
+        }
+
+        /* Cells */
+        .sheet input {
+            width: 100%;
+            height: 100%;
+            border: none;
+            outline: none;
+            padding: 0 4px;
+            font-family: inherit;
+            font-size: 13px;
+            background: transparent;
+            color: var(--text-main);
+            text-align: center;
+            display: block;
+            cursor: cell;
+        }
+
+        /* Custom Borders logic (overridden by inline styles, but base is here) */
+
+        /* Selection Frame */
+        .sheet td.selected {
+            background-color: var(--selection-bg) !important;
+        }
+
+        .sheet td.selected-top {
+            border-top: 2px solid var(--selection-border) !important;
+            margin-top: -1px;
+            /* Overlap fix */
+            z-index: 10;
+        }
+
+        .sheet td.selected-bottom {
+            border-bottom: 2px solid var(--selection-border) !important;
+            z-index: 10;
+        }
+
+        .sheet td.selected-left {
+            border-left: 2px solid var(--selection-border) !important;
+            margin-left: -1px;
+            z-index: 10;
+        }
+
+        .sheet td.selected-right {
+            border-right: 2px solid var(--selection-border) !important;
+            z-index: 10;
+        }
+
+        /* Helper for button internal layout */
+        .icon-btn-content {
+            font-size: 16px;
+            line-height: 1;
         }
 
         div[style*="font-size:11px"] {
             color: var(--text-muted) !important;
+        }
+
+        .tool-select {
+            height: 28px;
+            border: 1px solid var(--border);
+            /* Initially visible border like buttons */
+            border-radius: 3px;
+            margin-right: 6px;
+            padding: 0 4px;
+            font-size: 12px;
+            background-color: var(--bg-paper);
+            color: var(--text-main);
+            cursor: pointer;
+        }
+
+        .tool-select:focus {
+            border-color: var(--primary);
+            outline: none;
+        }
+
+        .icon-square {
+            border: 1px solid currentColor;
+            width: 14px;
+            height: 14px;
+            display: inline-block;
+        }
+
+        /* --- Sheet Tabs (Bottom) --- */
+        .sheet-tabs-bar {
+            background: var(--bg-toolbar);
+            border-top: 1px solid var(--border);
+            height: 32px;
+            display: flex;
+            align-items: center;
+            padding-left: 10px;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .sheet-tabs-scroll {
+            display: flex;
+            overflow-x: auto;
+            height: 100%;
+            scrollbar-width: none;
+        }
+
+        .sheet-tabs-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        .sheet-tab {
+            padding: 0 15px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            font-size: 12px;
+            cursor: pointer;
+            border-right: 1px solid var(--border);
+            background: var(--bg-toolbar);
+            color: var(--text-main);
+            position: relative;
+            user-select: none;
+        }
+
+        .sheet-tab:hover {
+            background: var(--bg-hover);
+        }
+
+        .sheet-tab.active {
+            background: var(--bg-paper);
+            color: var(--primary);
+            font-weight: 600;
+            border-bottom: 3px solid var(--primary);
+        }
+
+        .sheet-add-btn {
+            width: 32px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 16px;
+            color: var(--text-muted);
+        }
+
+        .sheet-add-btn:hover {
+            background: var(--bg-hover);
+            color: var(--text-main);
+        }
+
+        /* --- Status Bar --- */
+        .status-bar {
+            background: var(--primary);
+            color: white;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 15px;
+            font-size: 11px;
+            flex-shrink: 0;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            .status-bar {
+                background: #2d2d2d;
+                border-top: 1px solid #444;
+                color: #aaa;
+            }
+        }
+
+        .status-right {
+            display: flex;
+            gap: 15px;
+        }
+
+        /* --- Context Menu --- */
+        .context-menu {
+            position: absolute;
+            background: var(--bg-paper);
+            border: 1px solid var(--border);
+            box-shadow: 2px 2px 10px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            padding: 5px 0;
+            border-radius: 4px;
+            width: 180px;
+        }
+
+        .ctx-item {
+            padding: 8px 15px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .ctx-item:hover {
+            background: var(--bg-hover);
+        }
+
+        .ctx-separator {
+            height: 1px;
+            background: var(--border);
+            margin: 5px 0;
+        }
+
+        .sheet-add-btn {
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+            font-size: 16px;
         }
     </style>
 </head>
@@ -331,16 +560,25 @@
 
     <div class="sidebar">
         <h2 style="margin-top:0; font-size:16px;">LaTeX 表作成ツール</h2>
+
+        <div class="form-group">
+            <label>Excel/CSV 読み込み</label>
+            <input type="file" id="fileImport" class="form-control" accept=".xlsx, .xls, .csv"
+                onchange="handleFileUpload(event)">
+        </div>
+
         <div class="form-group"><label>キャプション (Caption)</label><input type="text" id="caption" class="form-control"
                 oninput="updateLatex()"></div>
         <div class="form-group"><label>ラベル (Label)</label><input type="text" id="label" class="form-control"
                 value="tab:mytable" oninput="updateLatex()"></div>
 
-
-
         <div class="form-group">
-            <label><input type="checkbox" id="chkCenter" checked onchange="updateLatex()"> 中央揃え</label><br>
-            <label><input type="checkbox" id="chkEscape" checked onchange="updateLatex()"> 特殊文字エスケープ (%, _ etc)</label>
+            <label class="checkbox-label"><input type="checkbox" id="chkCenter" checked onchange="updateLatex()">
+                中央揃え</label>
+            <label class="checkbox-label"><input type="checkbox" id="chkEscape" checked onchange="updateLatex()">
+                特殊文字エスケープ (%, _ etc)</label>
+            <label class="checkbox-label"><input type="checkbox" id="chkExportSelection" onchange="updateLatex()">
+                選択範囲のみ出力</label>
             <div style="font-size:11px; margin-left:20px; margin-top:2px;">※ $で囲まれた数式は保護されます</div>
         </div>
         <div class="form-group" style="margin-top:auto;">
@@ -350,6 +588,8 @@
             <textarea id="output" class="code-output" readonly></textarea>
             <button type="button" class="tool-btn primary-action" style="width:100%; margin-top:10px;"
                 onclick="copyCode()">コードをコピー</button>
+            <button type="button" class="tool-btn btn-danger" style="width:100%; margin-top:10px;"
+                onclick="resetData()">全データをリセット</button>
         </div>
     </div>
 
@@ -386,8 +626,16 @@
                     onclick="toggleStyle('underline')" title="下線"><u>U</u></button>
                 <div class="separator"></div>
 
-                <select id="borderWidth" class="tool-select"
-                    style="height:28px; border:1px solid #ccc; border-radius:3px; margin-right:4px;">
+                <select id="templateSelect" class="tool-select" onchange="applyTemplate(this.value)"
+                    style="width:100px;">
+                    <option value="" disabled selected>テンプレート</option>
+                    <option value="academic">論文 (三線表)</option>
+                    <option value="grid">グリッド</option>
+                    <option value="simple">シンプル</option>
+                </select>
+                <div class="separator"></div>
+
+                <select id="borderWidth" class="tool-select">
 
                     <option value="0.08em">太線 (0.08em)</option>
                     <option value="0.05em">中線 (0.05em)</option>
@@ -397,8 +645,7 @@
                 <button type="button" class="tool-btn" onmousedown="preventFocus(event)" onclick="setBorder('all')"
                     title="格子"><span class="icon-btn-content">田</span></button>
                 <button type="button" class="tool-btn" onmousedown="preventFocus(event)" onclick="setBorder('outer')"
-                    title="外枠"><span class="icon-btn-content"
-                        style="border: 1px solid currentColor; width:12px; height:12px; display:inline-block;"></span></button>
+                    title="外枠"><span class="icon-btn-content icon-square"></span></button>
                 <button type="button" class="tool-btn" onmousedown="preventFocus(event)" onclick="setBorder('none')"
                     title="枠なし"><span class="icon-btn-content">✕</span></button>
                 <div class="separator"></div>
@@ -425,6 +672,35 @@
         <div class="grid-wrapper">
             <table class="sheet" id="mainTable"></table>
         </div>
+
+        <!-- Bottom Tab Bar -->
+        <div class="sheet-tabs-bar" id="sheetTabsBar">
+            <div class="sheet-tabs-scroll" id="sheetTabsScroll">
+                <!-- Tabs will be injected here -->
+            </div>
+            <div class="sheet-add-btn" title="新しいシート" onclick="addNewSheet()">+</div>
+        </div>
+
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <div class="status-left" id="statusMode">準備完了</div>
+            <div class="status-right" id="statusInfo"></div>
+        </div>
+    </div>
+
+    <!-- Context Menu -->
+    <div id="contextMenu" class="context-menu" style="display:none;">
+        <div class="ctx-item" onclick="gridOp('insRowAbove')">上に行を挿入</div>
+        <div class="ctx-item" onclick="gridOp('insRowBelow')">下に行を挿入</div>
+        <div class="ctx-separator"></div>
+        <div class="ctx-item" onclick="gridOp('insColLeft')">左に列を挿入</div>
+        <div class="ctx-item" onclick="gridOp('insColRight')">右に列を挿入</div>
+        <div class="ctx-separator"></div>
+        <div class="ctx-item" onclick="gridOp('delRow')">行を削除</div>
+        <div class="ctx-item" onclick="gridOp('delCol')">列を削除</div>
+        <div class="ctx-separator"></div>
+        <div class="ctx-item" onclick="mergeCells()">セルを結合</div>
+        <div class="ctx-item" onclick="unmergeCells()">結合解除</div>
     </div>
 
     <script>
@@ -436,21 +712,140 @@
             colAligns: [],
             selStart: { r: 0, c: 0 },
             selEnd: { r: 0, c: 0 },
-            isDragging: false
+            isDragging: false,
+            // Undo/Redo
+            history: [],
+            historyPtr: -1,
+            // Sheets
+            workbook: null,
+            activeSheet: null,
+            sheetsCache: {},
+            sheetNames: [],
+            sheetAliases: {}
         };
 
+        // --- Undo/Redo ---
+        function pushHistory() {
+            // Trim future
+            if (state.historyPtr < state.history.length - 1) {
+                state.history = state.history.slice(0, state.historyPtr + 1);
+            }
+
+            // Limit size
+            if (state.history.length > 50) {
+                state.history.shift();
+                state.historyPtr--;
+            }
+
+            // Deep clone state data
+            const snapshot = {
+                rows: state.rows,
+                cols: state.cols,
+                colAligns: [...state.colAligns],
+                // Data needs deep copy (data -> row -> cell obj)
+                data: state.data.map(row => row.map(cell => ({ ...cell, borders: { ...cell.borders }, mergedTo: cell.mergedTo ? { ...cell.mergedTo } : null })))
+            };
+
+            state.history.push(snapshot);
+            state.historyPtr++;
+        }
+
+        function undo() {
+            if (state.historyPtr <= 0) return; // Keep initial state? Or handle index 0
+            // Actually usually we push state *before* change. 
+            // Better strategy: Push initial state on load. 
+            // When undoing, move ptr back and load state.
+
+            // Current approach implies we push *before* edit. 
+            // If ptr > 0 we can look at ptr-1.
+
+            // Let's refine:
+            // 1. Initial load -> pushHistory()
+            // 2. Before edit -> pushHistory()
+            // Undo -> if ptr > 0, ptr--, restore()
+            // Redo -> if ptr < len-1, ptr++, restore()
+
+            if (state.historyPtr > 0) {
+                state.historyPtr--;
+                restoreState(state.history[state.historyPtr]);
+            }
+        }
+
+        function redo() {
+            if (state.historyPtr < state.history.length - 1) {
+                state.historyPtr++;
+                restoreState(state.history[state.historyPtr]);
+            }
+        }
+
+        function restoreState(snapshot) {
+            state.rows = snapshot.rows;
+            state.cols = snapshot.cols;
+            state.colAligns = [...snapshot.colAligns];
+
+            // Restore data structure
+            state.data = snapshot.data.map(row => row.map(cell => ({ ...cell, borders: { ...cell.borders }, mergedTo: cell.mergedTo ? { ...cell.mergedTo } : null })));
+
+            render();
+            updateLatex();
+            updateStatus();
+        }
+
+        // Setup Keyboard Shortcuts for Undo/Redo
+        window.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+                e.preventDefault();
+                undo();
+            }
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && e.key === 'Z'))) {
+                e.preventDefault();
+                redo();
+            }
+        });
+
         function init() {
+            // Init default sheet
+            state.sheetNames = ["Sheet1"];
+            state.activeSheet = "Sheet1";
+            state.sheetsCache = {};
+
             state.colAligns = new Array(state.cols).fill('c');
             for (let r = 0; r < state.rows; r++) {
                 const row = [];
                 for (let c = 0; c < state.cols; c++) row.push(createCell());
                 state.data.push(row);
             }
+            pushHistory();
             render();
             updateLatex();
+            updateStatus();
+            renderTabs();
 
             window.addEventListener('mouseup', () => {
                 if (state.isDragging) state.isDragging = false;
+            });
+
+            // Context Menu Logic
+            const ctxMenu = document.getElementById('contextMenu');
+            document.addEventListener('click', (e) => {
+                if (!ctxMenu.contains(e.target)) ctxMenu.style.display = 'none';
+            });
+
+            document.getElementById('mainTable').addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                // Find clicked cell to set selection if needed? 
+                // For now, just show menu at mouse pos
+
+                // Optional: Select the cell under cursor if not selected?
+                // Letting default selection logic handle it is safer for now.
+
+                const x = e.pageX;
+                const y = e.pageY;
+
+                // boundary check (simple)
+                ctxMenu.style.left = `${x}px`;
+                ctxMenu.style.top = `${y}px`;
+                ctxMenu.style.display = 'block';
             });
         }
 
@@ -497,19 +892,21 @@
                     td.colSpan = cell.colSpan;
 
                     // Borders
-                    // Borders
                     const wMap = { "0.08em": "3px", "0.05em": "2px", "0.03em": "1px" };
-                    if (cell.borders.t) td.style.borderTop = `${wMap[cell.borders.t] || '1px'} solid black`;
-                    else td.style.borderTop = "1px solid #f0f0f0"; // White-ish
+                    const bColor = "var(--user-border-color)";
+                    const gColor = "var(--bg-grid)";
 
-                    if (cell.borders.b) td.style.borderBottom = `${wMap[cell.borders.b] || '1px'} solid black`;
-                    else td.style.borderBottom = "1px solid #f0f0f0";
+                    if (cell.borders.t) td.style.borderTop = `${wMap[cell.borders.t] || '1px'} solid ${bColor}`;
+                    else td.style.borderTop = `1px solid ${gColor}`;
 
-                    if (cell.borders.l) td.style.borderLeft = `${wMap[cell.borders.l] || '1px'} solid black`;
-                    else td.style.borderLeft = "1px solid #f0f0f0";
+                    if (cell.borders.b) td.style.borderBottom = `${wMap[cell.borders.b] || '1px'} solid ${bColor}`;
+                    else td.style.borderBottom = `1px solid ${gColor}`;
 
-                    if (cell.borders.r) td.style.borderRight = `${wMap[cell.borders.r] || '1px'} solid black`;
-                    else td.style.borderRight = "1px solid #f0f0f0";
+                    if (cell.borders.l) td.style.borderLeft = `${wMap[cell.borders.l] || '1px'} solid ${bColor}`;
+                    else td.style.borderLeft = `1px solid ${gColor}`;
+
+                    if (cell.borders.r) td.style.borderRight = `${wMap[cell.borders.r] || '1px'} solid ${bColor}`;
+                    else td.style.borderRight = `1px solid ${gColor}`;
 
                     // Selection
                     const rEnd = r + cell.rowSpan - 1;
@@ -549,6 +946,11 @@
                         }, 0);
                     };
                     input.onmouseenter = (e) => {
+                        // Safety check: if button not held, stop dragging
+                        if (e.buttons === 0 && state.isDragging) {
+                            state.isDragging = false;
+                        }
+
                         if (state.isDragging) {
                             if (state.selEnd.r !== r || state.selEnd.c !== c) {
                                 state.selEnd = { r, c };
@@ -557,7 +959,16 @@
                             }
                         }
                     };
-                    input.oninput = (e) => { cell.text = e.target.value; updateLatex(); };
+
+                    input.onfocus = () => { state.isEditing = false; };
+                    input.oninput = (e) => {
+                        if (!state.isEditing) {
+                            pushHistory();
+                            state.isEditing = true;
+                        }
+                        cell.text = e.target.value;
+                        updateLatex();
+                    };
                     input.onkeydown = (e) => handleInputKey(e, r, c);
 
                     td.appendChild(input);
@@ -614,6 +1025,232 @@
             }, 0);
         }
 
+        // --- File Import ---
+        function handleFileUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+
+                state.workbook = workbook;
+                state.sheetNames = workbook.SheetNames;
+                state.sheetsCache = {};
+                state.sheetAliases = {};
+                state.activeSheet = null; // Force reload
+
+                loadSheet(state.sheetNames[0]);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function renderTabs() {
+            const container = document.getElementById('sheetTabsScroll');
+            container.innerHTML = '';
+
+            const list = (state.sheetNames.length > 0) ? state.sheetNames : ["Sheet1"];
+
+            list.forEach(name => {
+                const tab = document.createElement('div');
+                tab.className = 'sheet-tab';
+                if (name === state.activeSheet) tab.classList.add('active');
+
+                const displayName = state.sheetAliases[name] || name;
+                tab.textContent = displayName;
+
+                tab.onclick = () => {
+                    if (state.activeSheet !== name) loadSheet(name);
+                };
+
+                tab.ondblclick = (e) => {
+                    e.stopPropagation();
+                    const newName = prompt("シート名 (Sheet Name):", displayName);
+                    if (newName && newName.trim() !== "") {
+                        state.sheetAliases[name] = newName.trim();
+                        renderTabs();
+                    }
+                };
+
+                // Right-click to delete
+                tab.oncontextmenu = (e) => {
+                    e.preventDefault();
+                    if (confirm(`シート "${displayName}" を削除しますか？`)) {
+                        deleteSheet(name);
+                    }
+                };
+
+                container.appendChild(tab);
+            });
+
+            document.getElementById('sheetTabsBar').style.display = 'flex';
+        }
+
+        function deleteSheet(sheetName) {
+            if (state.sheetNames.length <= 1) {
+                alert("最後のシートは削除できません (Cannot delete the last sheet).");
+                return;
+            }
+
+            // Remove from sheetNames
+            state.sheetNames = state.sheetNames.filter(n => n !== sheetName);
+
+            // Remove from aliases
+            delete state.sheetAliases[sheetName];
+
+            // Remove from cache
+            delete state.sheetsCache[sheetName];
+
+            // If deleted sheet was active, switch to first available
+            if (state.activeSheet === sheetName) {
+                state.activeSheet = null; // Prepare to switch
+                loadSheet(state.sheetNames[0]);
+            } else {
+                renderTabs(); // Just re-render tabs if inactive sheet deleted
+            }
+        }
+
+        function addNewSheet() {
+            saveCurrentSheet();
+
+            let baseName = "Sheet";
+            let idx = state.sheetNames.length + 1;
+            let newName = baseName + idx;
+            while (state.sheetNames.includes(newName)) {
+                idx++;
+                newName = baseName + idx;
+            }
+
+            state.sheetNames.push(newName);
+
+            // Init cache for new sheet
+            const newData = [];
+            for (let r = 0; r < 5; r++) {
+                const row = [];
+                for (let c = 0; c < 5; c++) row.push(createCell());
+                newData.push(row);
+            }
+
+            state.sheetsCache[newName] = {
+                rows: 5, cols: 5,
+                colAligns: ['c', 'c', 'c', 'c', 'c'],
+                data: newData,
+                history: [],
+                historyPtr: -1
+            };
+
+            loadSheet(newName);
+        }
+
+        function saveCurrentSheet() {
+            if (!state.activeSheet) return;
+            state.sheetsCache[state.activeSheet] = {
+                rows: state.rows,
+                cols: state.cols,
+                colAligns: [...state.colAligns],
+                data: state.data,
+                history: state.history,
+                historyPtr: state.historyPtr
+            };
+        }
+
+        function loadSheet(sheetName) {
+            if (state.activeSheet === sheetName) return;
+
+            // Save old if exists
+            if (state.activeSheet) saveCurrentSheet();
+
+            state.activeSheet = sheetName;
+
+            // Try cache
+            if (state.sheetsCache[sheetName]) {
+                const cache = state.sheetsCache[sheetName];
+                state.rows = cache.rows;
+                state.cols = cache.cols;
+                state.colAligns = cache.colAligns;
+                state.data = cache.data;
+                state.history = [...cache.history];
+                state.historyPtr = cache.historyPtr;
+
+                render();
+                updateLatex();
+                updateStatus();
+                renderTabs();
+                return;
+            }
+
+            // Load from Workbook
+            let jsonData = [];
+            if (state.workbook && state.workbook.Sheets[sheetName]) {
+                jsonData = XLSX.utils.sheet_to_json(state.workbook.Sheets[sheetName], { header: 1 });
+            }
+
+            // Fallback / Parse
+            state.rows = (jsonData.length > 0) ? jsonData.length : 5;
+            state.cols = 0;
+            if (jsonData.length > 0) {
+                jsonData.forEach(row => { if (row.length > state.cols) state.cols = row.length; });
+            }
+            if (state.cols === 0) state.cols = 5;
+
+            state.data = [];
+            state.colAligns = new Array(state.cols).fill('c');
+            state.history = [];
+            state.historyPtr = -1;
+
+            for (let r = 0; r < state.rows; r++) {
+                const rowData = jsonData[r] || [];
+                const newRow = [];
+                for (let c = 0; c < state.cols; c++) {
+                    const cell = createCell();
+                    cell.text = (rowData[c] !== undefined && rowData[c] !== null) ? String(rowData[c]) : "";
+                    newRow.push(cell);
+                }
+                state.data.push(newRow);
+            }
+
+            // Reset Selection
+            state.selStart = { r: 0, c: 0 };
+            state.selEnd = { r: 0, c: 0 };
+
+            pushHistory(); // Initial state for this sheet
+            render();
+            updateLatex();
+            updateStatus();
+            renderTabs();
+        }
+
+
+
+        // --- Status Bar ---
+        function updateStatus() {
+            const range = getNormalizedRange();
+            const cellCount = (range.r2 - range.r1 + 1) * (range.c2 - range.c1 + 1);
+
+            let sum = 0;
+            let countNums = 0;
+
+            for (let r = range.r1; r <= range.r2; r++) {
+                for (let c = range.c1; c <= range.c2; c++) {
+                    const val = parseFloat(state.data[r][c].text);
+                    if (!isNaN(val)) {
+                        sum += val;
+                        countNums++;
+                    }
+                }
+            }
+
+            let info = `選択範囲: ${cellCount}`;
+            if (countNums > 1) {
+                const avg = sum / countNums;
+                info += ` | 合計: ${sum} | 平均: ${avg.toFixed(2)}`;
+            }
+
+            document.getElementById('statusInfo').textContent = info;
+            document.getElementById('statusMode').textContent = "準備完了";
+        }
+
         // --- Core Logic ---
 
         function getNormalizedRange() {
@@ -645,6 +1282,7 @@
         }
 
         function setColAlign(align) {
+            pushHistory();
             const range = getNormalizedRange();
             for (let c = range.c1; c <= range.c2; c++) {
                 if (c >= 0 && c < state.cols) state.colAligns[c] = align;
@@ -653,6 +1291,7 @@
         }
 
         function toggleStyle(prop) {
+            pushHistory();
             const range = getNormalizedRange();
             const firstCell = state.data[range.r1][range.c1];
             const master = firstCell.mergedTo ? state.data[firstCell.mergedTo.r][firstCell.mergedTo.c] : firstCell;
@@ -666,7 +1305,51 @@
             render(); updateLatex();
         }
 
+        function applyTemplate(type) {
+            pushHistory();
+            const range = { r1: 0, r2: state.rows - 1, c1: 0, c2: state.cols - 1 };
+
+            // First, clear all borders
+            for (let r = 0; r < state.rows; r++) {
+                for (let c = 0; c < state.cols; c++) {
+                    const cell = state.data[r][c];
+                    cell.borders = { t: false, b: false, l: false, r: false };
+                }
+            }
+
+            if (type === 'academic') {
+                // Booktabs style: Top/Bottom thick, Header bottom medium
+                const thick = "0.08em";
+                const medium = "0.05em";
+
+                for (let c = 0; c < state.cols; c++) {
+                    // Top line of table
+                    state.data[0][c].borders.t = thick;
+                    // Bottom line of header (row 0)
+                    state.data[0][c].borders.b = medium;
+                    // Bottom line of table
+                    state.data[state.rows - 1][c].borders.b = thick;
+                }
+            } else if (type === 'grid') {
+                // All borders standard "0.03em" (or 1px)
+                const standard = "0.03em";
+                for (let r = 0; r < state.rows; r++) {
+                    for (let c = 0; c < state.cols; c++) {
+                        state.data[r][c].borders = { t: standard, b: standard, l: standard, r: standard };
+                    }
+                }
+            } else if (type === 'simple') {
+                // No borders (already cleared)
+            }
+
+            // Reset selector
+            document.getElementById('templateSelect').value = "";
+            render();
+            updateLatex();
+        }
+
         function setBorder(type) {
+            pushHistory();
             const width = document.getElementById('borderWidth').value;
             const range = getNormalizedRange();
             for (let r = range.r1; r <= range.r2; r++) {
@@ -704,6 +1387,7 @@
         }
 
         function mergeCells() {
+            pushHistory();
             const range = getNormalizedRange();
             const cellCount = (range.r2 - range.r1 + 1) * (range.c2 - range.c1 + 1);
             if (cellCount <= 1) return;
@@ -727,6 +1411,7 @@
         }
 
         function unmergeCells() {
+            pushHistory();
             const range = getNormalizedRange();
             for (let r = range.r1; r <= range.r2; r++) {
                 for (let c = range.c1; c <= range.c2; c++) {
@@ -759,6 +1444,7 @@
         // --- Grid Operations ---
 
         function gridOp(op) {
+            pushHistory();
             const range = getNormalizedRange();
 
             if (op === 'insRowAbove') {
@@ -860,20 +1546,35 @@
         }
 
         function updateLatex() {
+            // Debounced Save
+            if (state.saveTimeout) clearTimeout(state.saveTimeout);
+            state.saveTimeout = setTimeout(saveToLocalStorage, 1000);
+
             const caption = document.getElementById('caption').value;
             const label = document.getElementById('label').value;
             const center = document.getElementById('chkCenter').checked;
             const escape = document.getElementById('chkEscape').checked;
+            const exportSelection = document.getElementById('chkExportSelection').checked;
+
+            let r1 = 0, r2 = state.rows - 1, c1 = 0, c2 = state.cols - 1;
+
+            if (exportSelection) {
+                const range = getNormalizedRange();
+                r1 = range.r1; r2 = range.r2; c1 = range.c1; c2 = range.c2;
+            }
+
+            const exportCols = c2 - c1 + 1;
+            const exportRows = r2 - r1 + 1;
 
             let colSpecsParts = [];
-            for (let c = 0; c < state.cols; c++) {
+            for (let c = c1; c <= c2; c++) {
                 colSpecsParts.push(state.colAligns[c] || 'c');
             }
             let colSpecs = `colspec={${colSpecsParts.join('')}}`;
 
             // Border scanning with overlap resolution (max width wins)
-            let hMap = {}; // k (1..rows+1) -> index (1..cols) -> width
-            let vMap = {}; // k (1..cols+1) -> index (1..rows) -> width
+            let hMap = {}; // k (relative 1..exportRows+1) -> index (relative 1..exportCols) -> width
+            let vMap = {}; // k (relative 1..exportCols+1) -> index (relative 1..exportRows) -> width
 
             function setMap(map, k, idx, width) {
                 if (!map[k]) map[k] = {};
@@ -881,37 +1582,45 @@
                 if (!current) {
                     map[k][idx] = width;
                 } else {
-                    // Compare width values (0.08em > 0.05em > 0.03em)
                     if (parseFloat(width) > parseFloat(current)) {
                         map[k][idx] = width;
                     }
                 }
             }
 
-            for (let r = 0; r < state.rows; r++) {
-                for (let c = 0; c < state.cols; c++) {
+            for (let r = r1; r <= r2; r++) {
+                for (let c = c1; c <= c2; c++) {
                     const cell = state.data[r][c];
                     if (cell.mergedTo) continue;
 
+                    let relR = r - r1;
+                    let relC = c - c1;
+
+                    const rEnd = r + cell.rowSpan - 1;
+                    const cEnd = c + cell.colSpan - 1;
+
+                    const spanR = Math.min(rEnd, r2) - r + 1;
+                    const spanC = Math.min(cEnd, c2) - c + 1;
+
                     // Top
                     if (cell.borders.t) {
-                        let k = r + 1;
-                        for (let i = 0; i < cell.colSpan; i++) setMap(hMap, k, c + 1 + i, cell.borders.t);
+                        let k = relR + 1;
+                        for (let i = 0; i < spanC; i++) setMap(hMap, k, relC + 1 + i, cell.borders.t);
                     }
                     // Bottom
                     if (cell.borders.b) {
-                        let k = r + cell.rowSpan + 1;
-                        for (let i = 0; i < cell.colSpan; i++) setMap(hMap, k, c + 1 + i, cell.borders.b);
+                        let k = relR + spanR + 1;
+                        for (let i = 0; i < spanC; i++) setMap(hMap, k, relC + 1 + i, cell.borders.b);
                     }
                     // Left
                     if (cell.borders.l) {
-                        let k = c + 1;
-                        for (let i = 0; i < cell.rowSpan; i++) setMap(vMap, k, r + 1 + i, cell.borders.l);
+                        let k = relC + 1;
+                        for (let i = 0; i < spanR; i++) setMap(vMap, k, relR + 1 + i, cell.borders.l);
                     }
                     // Right
                     if (cell.borders.r) {
-                        let k = c + cell.colSpan + 1;
-                        for (let i = 0; i < cell.rowSpan; i++) setMap(vMap, k, r + 1 + i, cell.borders.r);
+                        let k = relC + spanC + 1;
+                        for (let i = 0; i < spanR; i++) setMap(vMap, k, relR + 1 + i, cell.borders.r);
                     }
                 }
             }
@@ -920,7 +1629,6 @@
             function consolidate(map) {
                 let result = [];
                 for (const k in map) {
-                    // Sort indices: 1, 2, 3...
                     let indices = Object.keys(map[k]).map(Number).sort((a, b) => a - b);
                     if (indices.length === 0) continue;
 
@@ -932,105 +1640,224 @@
                         let next = indices[i];
                         let nextWidth = map[k][next];
 
-                        // Merge if adjacent (next == curr+1) AND same width
                         if (next === curr + 1 && nextWidth === width) {
                             curr = next;
                         } else {
-                            // Push previous range
-                            let rStr = (start === curr) ? `${start}` : `${start}-${curr}`;
-                            result.push({ index: k, range: rStr, width: width });
-
-                            // Reset
+                            result.push({ k: parseInt(k), start, end: curr, width });
                             start = next;
                             curr = next;
                             width = nextWidth;
                         }
                     }
-                    // Push last range
-                    let rStr = (start === curr) ? `${start}` : `${start}-${curr}`;
-                    result.push({ index: k, range: rStr, width: width });
+                    result.push({ k: parseInt(k), start, end: curr, width });
                 }
                 return result;
             }
 
-            let hOptions = [];
-            consolidate(hMap).forEach(item => {
-                hOptions.push(`hline{${item.index}}={${item.range}}{solid, wd=${item.width}}`);
+            const hLines = consolidate(hMap);
+            const vLines = consolidate(vMap);
+
+            let rowCode = [];
+            hLines.forEach(l => {
+                rowCode.push(`\\hline{${l.k}}={${l.start}-${l.end}}{${l.width},solid}`);
+            });
+            vLines.forEach(l => {
+                rowCode.push(`\\vline{${l.k}}={${l.start}-${l.end}}{${l.width},solid}`);
             });
 
-            let vOptions = [];
-            consolidate(vMap).forEach(item => {
-                vOptions.push(`vline{${item.index}}={${item.range}}{solid, wd=${item.width}}`);
-            });
-
-            let borderOptions = [...hOptions, ...vOptions].join(',\n    ');
-
-
-            let lines = [];
-
-            lines.push("\\begin{table}[htbp]");
-            if (center) lines.push("  \\centering");
-            if (caption) lines.push(`  \\caption{${caption}}`);
-            if (label) lines.push(`  \\label{${label}}`);
-
-            // Compile tblr env
-            let tblrOpts = colSpecs;
-            if (borderOptions) tblrOpts += ",\n    " + borderOptions;
-
-            lines.push(`  \\begin{tblr}{${tblrOpts}}`);
-
-            for (let r = 0; r < state.rows; r++) {
-                let rowParts = [];
-                for (let c = 0; c < state.cols; c++) {
+            // --- Generate Content ---
+            let bodyContent = "";
+            for (let r = r1; r <= r2; r++) {
+                let rowCells = [];
+                for (let c = c1; c <= c2; c++) {
                     const cell = state.data[r][c];
 
                     if (cell.mergedTo) {
-                        rowParts.push("");
-                    } else {
-                        let text = cell.text;
-                        if (escape) {
-                            let parts = text.split('$');
-                            for (let i = 0; i < parts.length; i++) {
-                                if (i % 2 === 0) {
-                                    parts[i] = parts[i].replace(/([%&{}#_])/g, "\\$1");
-                                }
-                            }
-                            text = parts.join('$');
+                        const m = cell.mergedTo;
+                        if (m.r < r1 || m.c < c1) {
+                            // Master outside selection
+                            rowCells.push("");
                         }
-
-                        if (cell.bold) text = `\\textbf{${text}}`;
-                        if (cell.italic) text = `\\textit{${text}}`;
-                        if (cell.underline) text = `\\underline{${text}}`;
-
-                        let content = text;
-                        let props = [];
-
-                        if (cell.rowSpan > 1) props.push(`r=${cell.rowSpan}`);
-                        if (cell.colSpan > 1) props.push(`c=${cell.colSpan}`);
-
-                        const alignChar = state.colAligns[c] || 'c';
-                        let align = alignChar === 'l' ? '{l}' : (alignChar === 'r' ? '{r}' : '{c}');
-
-                        if (cell.rowSpan > 1 || cell.colSpan > 1) {
-                            content = `\\SetCell[${props.join(',')}]${align} ${content}`;
-                        }
-
-                        rowParts.push(content);
+                        continue;
                     }
+
+                    let cellText = cell.text;
+                    if (escape) {
+                        let parts = cellText.split('$');
+                        for (let i = 0; i < parts.length; i++) {
+                            if (i % 2 === 0) {
+                                parts[i] = parts[i].replace(/([%&{}#_])/g, "\\$1");
+                            }
+                        }
+                        cellText = parts.join('$');
+                    }
+
+                    if (cell.bold) cellText = `\\textbf{${cellText}}`;
+                    if (cell.italic) cellText = `\\textit{${cellText}}`;
+                    if (cell.underline) cellText = `\\underline{${cellText}}`;
+
+                    let opts = [];
+                    const validRowSpan = Math.min(cell.rowSpan, r2 - r + 1);
+                    const validColSpan = Math.min(cell.colSpan, c2 - c + 1);
+
+                    if (validRowSpan > 1) opts.push(`r=${validRowSpan}`);
+                    if (validColSpan > 1) opts.push(`c=${validColSpan}`);
+
+                    const alignChar = state.colAligns[c] || 'c';
+                    let align = alignChar === 'l' ? '{l}' : (alignChar === 'r' ? '{r}' : '{c}');
+
+                    let cellCode = cellText;
+                    if (opts.length > 0) {
+                        cellCode = `\\SetCell[${opts.join(',')}]${align} ${cellText}`;
+                    } else if (validColSpan === 1 && validRowSpan === 1) {
+                        // Simple cell, no SetCell needed unless we want to enforce align per cell?
+                        // Tabularray column spec handles it.
+                    }
+
+                    rowCells.push(cellCode);
                 }
-                lines.push("    " + rowParts.join(" & ") + " \\\\");
+                bodyContent += rowCells.join(" & ") + " \\\\\n";
             }
 
-            lines.push("  \\end{tblr}");
-            lines.push("\\end{table}");
+            let latex = "\\begin{table}[h]\n";
+            if (center) latex += "  \\centering\n";
+            if (caption) latex += `  \\caption{${caption}}\n`;
+            if (label) latex += `  \\label{${label}}\n`;
 
-            document.getElementById('output').value = lines.join("\n");
+            let inner = `  \\begin{tblr}{\n    ${colSpecs},\n    ${rowCode.join(',\n    ')}\n  }\n${bodyContent}  \\end{tblr}`;
+
+            latex += inner + "\n\\end{table}";
+            document.getElementById('output').value = latex;
         }
 
         function copyCode() {
             const el = document.getElementById('output');
             el.select();
             document.execCommand('copy');
+        }
+
+        // --- LocalStorage Persistence ---
+        function saveToLocalStorage() {
+            // Sync current state to cache first
+            if (state.activeSheet) saveCurrentSheet();
+
+            const persistData = {
+                sheetNames: state.sheetNames,
+                activeSheet: state.activeSheet,
+                sheetsCache: state.sheetsCache,
+                sheetAliases: state.sheetAliases
+            };
+            try {
+                localStorage.setItem('texTableToolState', JSON.stringify(persistData));
+            } catch (e) {
+                console.error("Save failed (Quota exceeded?):", e);
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const json = localStorage.getItem('texTableToolState');
+                if (!json) return false;
+                const stored = JSON.parse(json);
+
+                if (!stored.sheetNames || !Array.isArray(stored.sheetNames) || stored.sheetNames.length === 0) return false;
+
+                // Validate data integrity
+                const validNames = stored.sheetNames.filter(n => typeof n === 'string');
+                if (validNames.length === 0) return false;
+
+                state.sheetNames = validNames;
+                state.sheetsCache = stored.sheetsCache || {};
+                state.sheetAliases = stored.sheetAliases || {};
+
+                // Load active sheet or default to first
+                let target = (stored.activeSheet && state.sheetNames.includes(stored.activeSheet))
+                    ? stored.activeSheet : state.sheetNames[0];
+
+                // Force load to ensure tabs render
+                state.activeSheet = null;
+                try {
+                    loadSheet(target);
+                } catch (err) {
+                    console.error("Error loading sheet from storage:", err);
+                    // Fallback to first sheet if target failed
+                    target = state.sheetNames[0];
+                    state.activeSheet = null;
+                    loadSheet(target);
+                }
+                return true;
+            } catch (e) {
+                console.error("Load failed:", e);
+                return false;
+            }
+        }
+
+        function resetData() {
+            if (confirm("本当に全てのデータをリセットしますか？保存されたデータは消去されます。\n(Are you sure you want to reset all data?)")) {
+                localStorage.removeItem('texTableToolState');
+                location.reload();
+            }
+        }
+
+        function init() {
+            let loaded = false;
+            try {
+                loaded = loadFromLocalStorage();
+            } catch (e) {
+                console.error("Init load error:", e);
+            }
+
+            // Fallbound check: If for any reason sheetNames is empty, force clean start
+            if (!loaded || !state.sheetNames || state.sheetNames.length === 0) {
+                console.log("Starting fresh or fallback triggered.");
+                // Init default sheet
+                state.sheetNames = ["Sheet1"];
+                state.activeSheet = "Sheet1";
+                state.sheetsCache = {};
+                state.sheetAliases = {};
+
+                state.colAligns = new Array(state.cols).fill('c');
+                for (let r = 0; r < state.rows; r++) {
+                    const row = [];
+                    for (let c = 0; c < state.cols; c++) row.push(createCell());
+                    state.data.push(row);
+                }
+                pushHistory();
+                render();
+                updateLatex();
+                updateStatus();
+                renderTabs();
+            } else {
+                updateLatex();
+                // Ensure tabs are rendered just in case loadSheet didn't
+                renderTabs();
+            }
+
+            window.addEventListener('mouseup', () => {
+                if (state.isDragging) state.isDragging = false;
+            });
+
+            // Cleanup listeners before adding
+            const ctxMenu = document.getElementById('contextMenu');
+            document.removeEventListener('click', closeCtxMenu);
+            document.addEventListener('click', closeCtxMenu);
+
+            const table = document.getElementById('mainTable');
+            table.removeEventListener('contextmenu', openCtxMenu);
+            table.addEventListener('contextmenu', openCtxMenu);
+
+            function closeCtxMenu(e) {
+                if (!ctxMenu.contains(e.target)) ctxMenu.style.display = 'none';
+            }
+
+            function openCtxMenu(e) {
+                e.preventDefault();
+                const x = e.pageX;
+                const y = e.pageY;
+                ctxMenu.style.left = `${x}px`;
+                ctxMenu.style.top = `${y}px`;
+                ctxMenu.style.display = 'block';
+            }
         }
 
         init();
